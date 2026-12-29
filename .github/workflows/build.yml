@@ -1,0 +1,28 @@
+name: build
+on:
+  push:
+    paths: ['*.zip', '.github/workflows/build.yml']
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Unzip project
+        run: |
+          shopt -s nullglob
+          zips=(*.zip)
+          [ ${#zips[@]} -eq 1 ] || { echo "Keep exactly one zip in the repo root (found ${#zips[@]})"; exit 1; }
+          unzip -q "${zips[0]}" -d work
+          f=$(find work -name settings.gradle | head -n1)
+          [ -n "$f" ] || { echo "settings.gradle not found in zip"; exit 1; }
+          echo "DIR=$(dirname "$f")" >> "$GITHUB_ENV"
+      - run: gradle -p "$DIR" assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MG30Editor-debug
+          path: ${{ env.DIR }}/app/build/outputs/apk/debug/app-debug.apk
